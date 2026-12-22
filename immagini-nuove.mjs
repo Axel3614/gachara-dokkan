@@ -20,10 +20,11 @@ const ASSET = "https://api.dokkandb.com/assets";
 const AGENTE = "Gachara-updater (+https://axel3614.github.io/gachara/)";
 const PAUSA_MS = 4000;
 const MASSIMO = 60;
-// Quelli che DokkanDB non ha ancora (un evento appena annunciato, una carta senza animazione): si riprovano una volta
-// al giorno per una settimana, poi basta. [primo tentativo, ultimo tentativo]; un primo a 0 vuol dire "mai più".
+// Quelli che DokkanDB non ha ancora (un evento appena annunciato, una carta senza animazione): si riprovano ogni ora
+// il primo giorno, poi una volta al giorno per una settimana, poi basta. [primo tentativo, ultimo tentativo]; un primo a 0 vuol dire "mai più".
 const FILE_MANCANTI = ".immagini-mancanti.json";
-const GIORNO = 24 * 3600 * 1000;
+const ORA = 3600 * 1000;
+const GIORNO = 24 * ORA;
 const prova = process.argv.includes("--prova");
 const argomento = (nome) => (process.argv.includes(nome) ? process.argv[process.argv.indexOf(nome) + 1] : undefined);
 const REPO = argomento("--repo") ?? process.env.GITHUB_REPOSITORY?.split("/")[1] ?? "gachara-dokkan";
@@ -92,7 +93,7 @@ const mancanti = existsSync(FILE_MANCANTI) ? JSON.parse(readFileSync(FILE_MANCAN
 const adesso = Date.now();
 const daRiprovare = (p) => {
   const [primo, ultimo] = mancanti[p] ?? [];
-  return primo === undefined || (primo > 0 && adesso - primo < 7 * GIORNO && adesso - ultimo >= GIORNO);
+  return primo === undefined || (primo > 0 && adesso - primo < 7 * GIORNO && adesso - ultimo >= (adesso - primo < GIORNO ? ORA : GIORNO));
 };
 const coda = miei.filter((p) => !presenti.has(p) && daRiprovare(p)).sort();
 console.log(`${REPO}: ${miei.length} file citati dai dati, ${coda.length} da chiedere (al massimo ${MASSIMO} in questo giro)`);
@@ -100,6 +101,9 @@ if (prova) {
   for (const p of coda.slice(0, MASSIMO)) console.log(`  ${p}`);
   process.exit(0);
 }
+
+// Niente da chiedere: nessuna richiesta a DokkanDB (gachara-dokkan guarda ogni 10 minuti).
+if (!coda.length) process.exit(0);
 
 // 3. Le richieste.
 const versioni = JSON.parse((await chiedi(`${API}/cache-versions`)).corpo.toString("utf8"));

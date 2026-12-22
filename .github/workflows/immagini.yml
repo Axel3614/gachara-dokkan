@@ -7,7 +7,8 @@ name: Immagini nuove
 
 on:
   schedule:
-    - cron: "53 * * * *"
+    # Ogni 10 minuti (gli altri repository ogni ora): i banner servono appena esce un evento, e GitHub salta molti giri.
+    - cron: "1-59/10 * * * *"
   workflow_dispatch:
 
 permissions:
