@@ -21,7 +21,7 @@ const AGENTE = "Gachara-updater (+https://axel3614.github.io/gachara/)";
 const PAUSA_MS = 4000;
 const MASSIMO = 60;
 // Quelli che DokkanDB non ha ancora (un evento appena annunciato, una carta senza animazione): si riprovano ogni ora
-// il primo giorno, poi una volta al giorno per una settimana, poi basta. [primo tentativo, ultimo tentativo]; un primo a 0 vuol dire "mai più".
+// il primo giorno (0,9: un giro partito qualche secondo prima non deve saltare il turno), poi una volta al giorno per una settimana, poi basta. [primo tentativo, ultimo tentativo]; un primo a 0 vuol dire "mai più".
 const FILE_MANCANTI = ".immagini-mancanti.json";
 const ORA = 3600 * 1000;
 const GIORNO = 24 * ORA;
@@ -93,7 +93,7 @@ const mancanti = existsSync(FILE_MANCANTI) ? JSON.parse(readFileSync(FILE_MANCAN
 const adesso = Date.now();
 const daRiprovare = (p) => {
   const [primo, ultimo] = mancanti[p] ?? [];
-  return primo === undefined || (primo > 0 && adesso - primo < 7 * GIORNO && adesso - ultimo >= (adesso - primo < GIORNO ? ORA : GIORNO));
+  return primo === undefined || (primo > 0 && adesso - primo < 7 * GIORNO && adesso - ultimo >= (adesso - primo < GIORNO ? 0.9 * ORA : GIORNO));
 };
 const coda = miei.filter((p) => !presenti.has(p) && daRiprovare(p)).sort();
 console.log(`${REPO}: ${miei.length} file citati dai dati, ${coda.length} da chiedere (al massimo ${MASSIMO} in questo giro)`);

@@ -7,8 +7,8 @@ name: Immagini nuove
 
 on:
   schedule:
-    # Ogni 10 minuti (gli altri repository ogni ora): i banner servono appena esce un evento, e GitHub salta molti giri.
-    - cron: "1-59/10 * * * *"
+    # Di riserva (GitHub salta molti giri): lo lancia puntuale, ogni ora al 53, l'orologio di Supabase di Gachara.
+    - cron: "53 * * * *"
   workflow_dispatch:
 
 permissions:
