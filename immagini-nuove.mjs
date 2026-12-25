@@ -43,13 +43,13 @@ export const fileDellaCarta = ({ id, idInterno }) => {
   const r = idInterno || String(Math.floor(Number(id) / 10) * 10);
   return [...["bg", "character", "effect"].map((s) => `character/card/${r}/card_${r}_${s}.png`), `character/card_bg/${r}/card_${r}.lwf`];
 };
-// Icona e disegno (senza effetti né animazione) delle carte non ancora uscite e delle loro forme.
+// Icona e disegno (sfondo, personaggio, effetti; niente animazione) delle carte non ancora uscite e delle loro forme.
 export const fileInArrivo = (inArrivo, uscite, schede) => {
   const note = new Set(uscite.map((c) => String(c.id)));
   const id = inArrivo.filter((c) => !note.has(String(c.id))).flatMap((c) => [c.id, ...(schede[c.id]?.forme ?? []).map((f) => f.id)]);
   return [...new Set(id.map((x) => String(Math.floor(Number(x) / 10) * 10)))].flatMap((r) => [
     `character/thumb/card_${r}_thumb/card_${r}_thumb.png`,
-    ...fileDellaCarta({ idInterno: r }).slice(0, 2),
+    ...fileDellaCarta({ idInterno: r }).slice(0, 3),
   ]);
 };
 // Dove sta su DokkanDB: banner e pannelli nella sua copia a parte con lo stesso percorso; i file delle carte nella
@@ -74,7 +74,7 @@ export const pezziLwf = (p, corpo) => {
   if (t.join() !== "banners/en/event/a.png,character/card/10/card_10_bg.png") throw new Error("percorsiCitati");
   if (repositoryDi("character/card_bg/1025730/card_1025730.lwf") !== "gachara-dokkan-animazioni-1" || repositoryDi("character/thumb/x/y.png") !== "gachara-dokkan") throw new Error("repositoryDi");
   if (fileDellaCarta({ id: "1034591", idInterno: "1034590" })[3] !== "character/card_bg/1034590/card_1034590.lwf" || fileDellaCarta({ id: "1018491" })[0] !== "character/card/1018490/card_1018490_bg.png") throw new Error("fileDellaCarta");
-  if (fileInArrivo([{ id: "20" }, { id: "31" }], [{ id: 20 }], { 31: { forme: [{ id: "41" }] } }).join() !== "character/thumb/card_30_thumb/card_30_thumb.png,character/card/30/card_30_bg.png,character/card/30/card_30_character.png,character/thumb/card_40_thumb/card_40_thumb.png,character/card/40/card_40_bg.png,character/card/40/card_40_character.png") throw new Error("fileInArrivo");
+  if (fileInArrivo([{ id: "20" }, { id: "31" }], [{ id: 20 }], { 31: { forme: [{ id: "41" }] } }).join() !== "character/thumb/card_30_thumb/card_30_thumb.png,character/card/30/card_30_bg.png,character/card/30/card_30_character.png,character/card/30/card_30_effect.png,character/thumb/card_40_thumb/card_40_thumb.png,character/card/40/card_40_bg.png,character/card/40/card_40_character.png,character/card/40/card_40_effect.png") throw new Error("fileInArrivo");
   if (indirizzoDokkanDB("character/thumb/card_1018490_thumb/card_1018490_thumb.png", "1.2") !== `${ASSET}/character/thumb/card_1018490_thumb_folder/card_1018490_thumb.png?v=1.2`) throw new Error("indirizzo icone");
   if (indirizzoDokkanDB("character/card_bg/1025730/card_1025730_0.png", "1.2") !== `${ASSET}/character/card_bg/1025730_folder/card_1025730_0.png?v=1.2`) throw new Error("indirizzo animazioni");
   if (pezziLwf("character/card_bg/10/card_10.lwf", Buffer.from("LWF..card_10_0.png..Images_img_bg.png..card_10_1.png")).join() !== "character/card_bg/10/card_10_0.png,character/card_bg/10/card_10_1.png") throw new Error("pezziLwf");
