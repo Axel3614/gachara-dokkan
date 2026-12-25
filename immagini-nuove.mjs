@@ -119,6 +119,11 @@ const miei = [...servono].filter((p) => repositoryDi(p) === REPO);
 // Le carte in arrivo non sono ancora fra quelle uscite, ma Nebula le annuncia subito e l'app le mostra in Banner. Stanno in
 // gachara-dokkan, l'unico che parte puntuale ogni ora; quando escono, i disegni vanno anche nel loro repository.
 if (REPO === "gachara-dokkan") miei.push(...fileInArrivo(inArrivo, uscite, schede).filter((p) => !miei.includes(p)));
+// L'animazione (solo le LR ce l'hanno) va subito nel suo repository: Nebula ne fa il video.
+if (REPO.includes("animazioni")) {
+  const lr = inArrivo.filter((c) => schede[c.id]?.rarita === "LR").flatMap((c) => [c, ...(schede[c.id].forme ?? [])]);
+  miei.push(...lr.map((c) => fileDellaCarta({ id: c.id })[3]).filter((p) => repositoryDi(p) === REPO && !servono.has(p)));
+}
 
 // 2. Cosa c'è già. Il repository è scaricato senza i file (--filter=blob:none): quelli che ha si leggono dall'albero.
 const presenti = new Set(execFileSync("git", ["ls-tree", "-r", "--name-only", "HEAD"], { encoding: "utf8", maxBuffer: 1 << 28 }).split("\n"));
