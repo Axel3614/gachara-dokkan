@@ -43,6 +43,15 @@ export const fileDellaCarta = ({ id, idInterno }) => {
   const r = idInterno || String(Math.floor(Number(id) / 10) * 10);
   return [...["bg", "character", "effect"].map((s) => `character/card/${r}/card_${r}_${s}.png`), `character/card_bg/${r}/card_${r}.lwf`];
 };
+// Icona e disegno (senza effetti né animazione) delle carte non ancora uscite e delle loro forme.
+export const fileInArrivo = (inArrivo, uscite, schede) => {
+  const note = new Set(uscite.map((c) => String(c.id)));
+  const id = inArrivo.filter((c) => !note.has(String(c.id))).flatMap((c) => [c.id, ...(schede[c.id]?.forme ?? []).map((f) => f.id)]);
+  return [...new Set(id.map((x) => String(Math.floor(Number(x) / 10) * 10)))].flatMap((r) => [
+    `character/thumb/card_${r}_thumb/card_${r}_thumb.png`,
+    ...fileDellaCarta({ idInterno: r }).slice(0, 2),
+  ]);
+};
 // Dove sta su DokkanDB: banner e pannelli nella sua copia a parte con lo stesso percorso; i file delle carte nella
 // cartella "<nome>_folder" (il posto 0 di candidatiDokkanDB, quello che percorsi.json ha per tutti e quattro i tipi).
 export const indirizzoDokkanDB = (p, v) => {
@@ -65,6 +74,7 @@ export const pezziLwf = (p, corpo) => {
   if (t.join() !== "banners/en/event/a.png,character/card/10/card_10_bg.png") throw new Error("percorsiCitati");
   if (repositoryDi("character/card_bg/1025730/card_1025730.lwf") !== "gachara-dokkan-animazioni-1" || repositoryDi("character/thumb/x/y.png") !== "gachara-dokkan") throw new Error("repositoryDi");
   if (fileDellaCarta({ id: "1034591", idInterno: "1034590" })[3] !== "character/card_bg/1034590/card_1034590.lwf" || fileDellaCarta({ id: "1018491" })[0] !== "character/card/1018490/card_1018490_bg.png") throw new Error("fileDellaCarta");
+  if (fileInArrivo([{ id: "20" }, { id: "31" }], [{ id: 20 }], { 31: { forme: [{ id: "41" }] } }).join() !== "character/thumb/card_30_thumb/card_30_thumb.png,character/card/30/card_30_bg.png,character/card/30/card_30_character.png,character/thumb/card_40_thumb/card_40_thumb.png,character/card/40/card_40_bg.png,character/card/40/card_40_character.png") throw new Error("fileInArrivo");
   if (indirizzoDokkanDB("character/thumb/card_1018490_thumb/card_1018490_thumb.png", "1.2") !== `${ASSET}/character/thumb/card_1018490_thumb_folder/card_1018490_thumb.png?v=1.2`) throw new Error("indirizzo icone");
   if (indirizzoDokkanDB("character/card_bg/1025730/card_1025730_0.png", "1.2") !== `${ASSET}/character/card_bg/1025730_folder/card_1025730_0.png?v=1.2`) throw new Error("indirizzo animazioni");
   if (pezziLwf("character/card_bg/10/card_10.lwf", Buffer.from("LWF..card_10_0.png..Images_img_bg.png..card_10_1.png")).join() !== "character/card_bg/10/card_10_0.png,character/card_bg/10/card_10_1.png") throw new Error("pezziLwf");
@@ -94,12 +104,21 @@ const json = (corpo) => JSON.parse(corpo.toString("utf8"));
 // 1. Cosa serve a questo repository.
 const manifesto = await leggi(`${PACCHETTO}/manifesto.json`, json);
 const servono = new Set();
+let uscite = [];
+let inArrivo = [];
+let schede = {};
 for (const [nome, { asset }] of Object.entries(manifesto.giochi?.dokkan?.file ?? {})) {
   const testo = await leggi(`${PACCHETTO}/${asset}`, (corpo) => gunzipSync(corpo).toString("utf8"));
   for (const p of percorsiCitati(testo)) servono.add(p);
-  if (nome === "personaggi.json") for (const carta of JSON.parse(testo).personaggi) for (const p of fileDellaCarta(carta)) servono.add(p);
+  if (nome === "personaggi.json") uscite = JSON.parse(testo).personaggi;
+  if (nome === "eventi.json") inArrivo = JSON.parse(testo).inArrivo ?? [];
+  if (nome === "schede.json") schede = JSON.parse(testo).carte ?? {};
 }
+for (const carta of uscite) for (const p of fileDellaCarta(carta)) servono.add(p);
 const miei = [...servono].filter((p) => repositoryDi(p) === REPO);
+// Le carte in arrivo non sono ancora fra quelle uscite, ma Nebula le annuncia subito e l'app le mostra in Banner. Stanno in
+// gachara-dokkan, l'unico che parte puntuale ogni ora; quando escono, i disegni vanno anche nel loro repository.
+if (REPO === "gachara-dokkan") miei.push(...fileInArrivo(inArrivo, uscite, schede).filter((p) => !miei.includes(p)));
 
 // 2. Cosa c'è già. Il repository è scaricato senza i file (--filter=blob:none): quelli che ha si leggono dall'albero.
 const presenti = new Set(execFileSync("git", ["ls-tree", "-r", "--name-only", "HEAD"], { encoding: "utf8", maxBuffer: 1 << 28 }).split("\n"));
