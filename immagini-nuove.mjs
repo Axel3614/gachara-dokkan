@@ -74,14 +74,28 @@ const chiedi = async (indirizzo) => {
   const r = await fetch(indirizzo, { headers: { "User-Agent": AGENTE } });
   return { r, corpo: Buffer.from(await r.arrayBuffer()) };
 };
+// Un intoppo di rete (503, connessione caduta, una pagina d'errore al posto dei dati) non fa fallire il giro: si riprova
+// dopo 5, 20 e 60 secondi. Quattro giri falliti così fra il 24 e il 25 dicembre 2026.
+export const leggi = async (indirizzo, apri, pause = [5, 20, 60]) => {
+  for (let i = 0; ; i++) {
+    try {
+      const { r, corpo } = await chiedi(indirizzo);
+      if (!r.ok) throw new Error(`${r.status} ${indirizzo}`);
+      return apri(corpo);
+    } catch (e) {
+      if (i >= pause.length) throw e;
+      console.log(`  ${e.message}: riprovo fra ${pause[i]} secondi`);
+      await new Promise((ok) => setTimeout(ok, pause[i] * 1000));
+    }
+  }
+};
+const json = (corpo) => JSON.parse(corpo.toString("utf8"));
 
 // 1. Cosa serve a questo repository.
-const manifesto = JSON.parse((await chiedi(`${PACCHETTO}/manifesto.json`)).corpo.toString("utf8"));
+const manifesto = await leggi(`${PACCHETTO}/manifesto.json`, json);
 const servono = new Set();
 for (const [nome, { asset }] of Object.entries(manifesto.giochi?.dokkan?.file ?? {})) {
-  const { r, corpo } = await chiedi(`${PACCHETTO}/${asset}`);
-  if (!r.ok) throw new Error(`${r.status} ${asset}`);
-  const testo = gunzipSync(corpo).toString("utf8");
+  const testo = await leggi(`${PACCHETTO}/${asset}`, (corpo) => gunzipSync(corpo).toString("utf8"));
   for (const p of percorsiCitati(testo)) servono.add(p);
   if (nome === "personaggi.json") for (const carta of JSON.parse(testo).personaggi) for (const p of fileDellaCarta(carta)) servono.add(p);
 }
@@ -106,7 +120,7 @@ if (prova) {
 if (!coda.length) process.exit(0);
 
 // 3. Le richieste.
-const versioni = JSON.parse((await chiedi(`${API}/cache-versions`)).corpo.toString("utf8"));
+const versioni = await leggi(`${API}/cache-versions`, json);
 const v = `${versioni.site}.${versioni.database}`;
 let richieste = 0;
 let scaricati = 0;
@@ -116,7 +130,8 @@ const pezzi = new Set();
 while (coda.length && (richieste < MASSIMO || pezzi.has(coda[0]))) {
   const p = coda.shift();
   if (richieste++) await new Promise((r) => setTimeout(r, PAUSA_MS));
-  const { r, corpo } = await chiedi(indirizzoDokkanDB(p, v));
+  // Una connessione caduta vale come "non c'è ancora": non si perde quello già scaricato in questo giro.
+  const { r, corpo } = await chiedi(indirizzoDokkanDB(p, v)).catch((e) => ({ r: { ok: false, status: e.message }, corpo: Buffer.alloc(0) }));
   if (r.status === 429) {
     console.log("429: DokkanDB chiede di rallentare, mi fermo");
     break;
