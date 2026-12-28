@@ -9,11 +9,12 @@
 // Copia in D:\App\Gachadex\strumenti\immagini-dokkan-nuove (docs/dokkan.md, "Le immagini nuove, da sole").
 //   node immagini-nuove.mjs [--prova] [--repo <nome>]   (--prova: dice cosa chiederebbe, nessuna richiesta a DokkanDB)
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 
-const PACCHETTO = "https://raw.githubusercontent.com/Axel3614/gachadex-releases/pacchetto";
+const PACCHETTO = "https://github.com/Axel3614/gachadex-releases";
 const SPECCHIO = "https://enaskhebnjtktdfszdcb.supabase.co/storage/v1/object/public/assets/mirror";
 const API = "https://api.dokkandb.com/api";
 const ASSET = "https://api.dokkandb.com/assets";
@@ -84,31 +85,43 @@ const chiedi = async (indirizzo) => {
   const r = await fetch(indirizzo, { headers: { "User-Agent": AGENTE } });
   return { r, corpo: Buffer.from(await r.arrayBuffer()) };
 };
+const aspetta = (secondi) => new Promise((ok) => setTimeout(ok, secondi * 1000));
 // Un intoppo di rete (503, connessione caduta, una pagina d'errore al posto dei dati) non fa fallire il giro: si riprova
 // dopo 5, 20 e 60 secondi. Quattro giri falliti così fra il 24 e il 25 dicembre 2026.
-export const leggi = async (indirizzo, apri, pause = [5, 20, 60]) => {
+const riprova = async (fai, pause = [5, 20, 60]) => {
   for (let i = 0; ; i++) {
     try {
-      const { r, corpo } = await chiedi(indirizzo);
-      if (!r.ok) throw new Error(`${r.status} ${indirizzo}`);
-      return apri(corpo);
+      return await fai();
     } catch (e) {
       if (i >= pause.length) throw e;
       console.log(`  ${e.message}: riprovo fra ${pause[i]} secondi`);
-      await new Promise((ok) => setTimeout(ok, pause[i] * 1000));
+      await aspetta(pause[i]);
     }
   }
 };
+const leggi = (indirizzo, apri) =>
+  riprova(async () => {
+    const { r, corpo } = await chiedi(indirizzo);
+    if (!r.ok) throw new Error(`${r.status} ${indirizzo}`);
+    return apri(corpo);
+  });
+// I dati si prendono con git (4 MB): raw.githubusercontent.com ai lavori di GitHub ogni tanto risponde 503 per più dei 90
+// secondi delle riprove (tre giri falliti fra il 25 e il 28 dicembre 2026).
+const pacchetto = await riprova(() => {
+  const cartella = mkdtempSync(join(tmpdir(), "pacchetto-"));
+  execFileSync("git", ["clone", "-q", "--depth", "1", "--branch", "pacchetto", PACCHETTO, cartella], { stdio: ["ignore", "ignore", "pipe"] });
+  return cartella;
+});
 const json = (corpo) => JSON.parse(corpo.toString("utf8"));
 
 // 1. Cosa serve a questo repository.
-const manifesto = await leggi(`${PACCHETTO}/manifesto.json`, json);
+const manifesto = json(readFileSync(join(pacchetto, "manifesto.json")));
 const servono = new Set();
 let uscite = [];
 let inArrivo = [];
 let schede = {};
 for (const [nome, { asset }] of Object.entries(manifesto.giochi?.dokkan?.file ?? {})) {
-  const testo = await leggi(`${PACCHETTO}/${asset}`, (corpo) => gunzipSync(corpo).toString("utf8"));
+  const testo = gunzipSync(readFileSync(join(pacchetto, asset))).toString("utf8");
   for (const p of percorsiCitati(testo)) servono.add(p);
   if (nome === "personaggi.json") uscite = JSON.parse(testo).personaggi;
   if (nome === "eventi.json") inArrivo = JSON.parse(testo).inArrivo ?? [];
